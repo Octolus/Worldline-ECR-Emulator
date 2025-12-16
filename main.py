@@ -449,6 +449,7 @@ def build_capture_response(config: dict, receipt_num: int, totals: dict) -> dict
         start_ts = config["reconciliation_start_timestamp"]
     elif totals["first_timestamp"]:
         # Convert ISO timestamp to YYMMDDHHMMSS format
+        try:
             dt_obj = datetime.fromisoformat(totals["first_timestamp"])
             start_ts = dt_obj.strftime("%y%m%d%H%M%S")
         except:
@@ -979,3 +980,4 @@ if __name__ == "__main__":
     )
     server = uvicorn.Server(config)
     server.run()
+

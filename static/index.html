@@ -721,8 +721,6 @@
                     </div>
                 </div>
 
-                <button class="btn btn-primary" id="save-btn">Save Settings</button>
-
                 <div class="divider"></div>
 
                 <h3 style="font-size: 0.9rem; margin-bottom: 12px; color: var(--text-secondary);">API Information</h3>
@@ -842,7 +840,6 @@
         const reconciliationDescription = document.getElementById('reconciliation-description');
         const modeIndicator = document.getElementById('mode-indicator');
         const modeDescription = document.getElementById('mode-description');
-        const saveBtn = document.getElementById('save-btn');
         const refreshBtn = document.getElementById('refresh-btn');
         const autoRefreshCheckbox = document.getElementById('auto-refresh');
         const logBody = document.getElementById('log-body');
@@ -886,10 +883,10 @@
         }
 
         // Save settings
-        async function saveSettings() {
-            saveBtn.disabled = true;
-            saveBtn.textContent = 'Saving...';
-            
+        // Debounce timer for auto-save
+        let saveTimeout = null;
+
+        async function saveSettings(showNotification = false) {
             try {
                 const response = await fetch('/api/settings', {
                     method: 'POST',
@@ -908,18 +905,26 @@
                         reconciliation_end_timestamp: reconciliationEndInput.value
                     })
                 });
-                
-                if (response.ok) {
-                    showToast('Settings saved successfully', 'success');
-                } else {
+
+                if (!response.ok && showNotification) {
                     showToast('Failed to save settings', 'error');
                 }
             } catch (error) {
-                showToast('Failed to save settings', 'error');
-            } finally {
-                saveBtn.disabled = false;
-                saveBtn.textContent = 'Save Settings';
+                if (showNotification) {
+                    showToast('Failed to save settings', 'error');
+                }
             }
+        }
+
+        // Debounced auto-save (waits 300ms after last change)
+        function autoSave() {
+            if (saveTimeout) clearTimeout(saveTimeout);
+            saveTimeout = setTimeout(() => saveSettings(false), 300);
+        }
+
+        // Instant save for toggles and sliders
+        function instantSave() {
+            saveSettings(false);
         }
 
         // Load transactions
@@ -1146,17 +1151,27 @@
         }
 
         // Event listeners
-        saveBtn.addEventListener('click', saveSettings);
         refreshBtn.addEventListener('click', loadTransactions);
         refreshRequestsBtn.addEventListener('click', loadRequestLogs);
         clearRequestsBtn.addEventListener('click', clearRequestLogs);
-        
+
+        // Auto-save on text input changes (debounced)
+        integrationKeyInput.addEventListener('input', autoSave);
+        terminalIdInput.addEventListener('input', autoSave);
+        reconciliationStartInput.addEventListener('input', autoSave);
+        reconciliationEndInput.addEventListener('input', autoSave);
+
+        // Auto-save on slider changes (instant on release)
         paymentDelaySlider.addEventListener('input', updateSliderValues);
         latestDelaySlider.addEventListener('input', updateSliderValues);
         captureDelaySlider.addEventListener('input', updateSliderValues);
-        
-        successModeToggle.addEventListener('change', updateModeIndicator);
-        allowReconciliationToggle.addEventListener('change', updateReconciliationIndicator);
+        paymentDelaySlider.addEventListener('change', instantSave);
+        latestDelaySlider.addEventListener('change', instantSave);
+        captureDelaySlider.addEventListener('change', instantSave);
+
+        // Auto-save on toggle changes (instant)
+        successModeToggle.addEventListener('change', () => { updateModeIndicator(); instantSave(); });
+        allowReconciliationToggle.addEventListener('change', () => { updateReconciliationIndicator(); instantSave(); });
 
         autoRefreshCheckbox.addEventListener('change', setupAutoRefresh);
         requestAutoRefreshCheckbox.addEventListener('change', setupRequestAutoRefresh);
@@ -1170,3 +1185,4 @@
     </script>
 </body>
 </html>
+
