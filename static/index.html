@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Worldline ECR Terminal Emulator</title>
+    <style>
+        :root {
+            /* shadcn neutral ultra dark theme */
+            --bg-primary: #09090b;
+            --bg-secondary: #0a0a0b;
+            --bg-tertiary: #171717;
+            --bg-input: #0a0a0b;
+            --text-primary: #fafafa;
+            --text-secondary: #a1a1aa;
+            --text-muted: #71717a;
+            --accent-blue: #3b82f6;
+            --accent-green: #22c55e;
+            --accent-red: #ef4444;
+            --accent-yellow: #eab308;
+            --border-color: #27272a;
+            --ring-color: #3f3f46;
+            --success: #22c55e;
+            --danger: #ef4444;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .header-title {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        header h1 {
+            font-size: 1.25rem;
+            font-weight: 600;
+        }
+
+        .version-badge {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            font-weight: 400;
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--accent-green);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 400px 1fr;
+            gap: 24px;
+        }
+
+        @media (max-width: 1024px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            padding: 24px;
+            border: 1px solid var(--border-color);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+
+        .card-title {
+            font-size: 1.125rem;
+            font-weight: 600;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+
+        .form-group input[type="text"],
+        .form-group input[type="number"] {
+            width: 100%;
+            padding: 10px 12px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-primary);
+            font-size: 0.875rem;
+            font-family: 'Monaco', 'Consolas', monospace;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: var(--ring-color);
+            box-shadow: 0 0 0 2px rgba(63, 63, 70, 0.3);
+        }
+
+        .form-group input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .toggle-container,
+        .mode-toggle {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 16px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+
+        .toggle-label {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .toggle-label span:first-child {
+            font-weight: 500;
+        }
+
+        .toggle-label span:last-child {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        .toggle {
+            position: relative;
+            width: 60px;
+            height: 32px;
+        }
+
+        .toggle input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: var(--border-color);
+            transition: 0.2s;
+            border-radius: 32px;
+        }
+
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 24px;
+            width: 24px;
+            left: 4px;
+            bottom: 4px;
+            background-color: var(--text-primary);
+            transition: 0.2s;
+            border-radius: 50%;
+        }
+
+        .toggle input:checked + .toggle-slider {
+            background-color: var(--text-primary);
+        }
+
+        .toggle input:checked + .toggle-slider:before {
+            transform: translateX(28px);
+            background-color: var(--bg-primary);
+        }
+
+        .mode-status {
+            font-size: 0.7rem;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.025em;
+        }
+
+        .mode-success {
+            background: rgba(34, 197, 94, 0.15);
+            color: var(--accent-green);
+        }
+
+        .mode-fail {
+            background: rgba(239, 68, 68, 0.15);
+            color: var(--accent-red);
+        }
+
+        .range-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .range-container input[type="range"] {
+            flex: 1;
+            -webkit-appearance: none;
+            height: 4px;
+            background: var(--border-color);
+            border-radius: 2px;
+        }
+
+        .range-container input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            background: var(--text-primary);
+            border-radius: 50%;
+            cursor: pointer;
+            border: 1px solid var(--border-color);
+        }
+
+        .range-container input[type="range"]::-webkit-slider-thumb:hover {
+            background: var(--text-secondary);
+        }
+
+        .range-value {
+            min-width: 50px;
+            text-align: right;
+            font-family: 'Monaco', 'Consolas', monospace;
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+        }
+
+        .btn {
+            padding: 10px 16px;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .btn-primary {
+            background: var(--text-primary);
+            color: var(--bg-primary);
+            width: 100%;
+        }
+
+        .btn-primary:hover {
+            background: var(--text-secondary);
+        }
+
+        .btn-primary:disabled {
+            background: var(--bg-tertiary);
+            color: var(--text-muted);
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-secondary:hover {
+            background: var(--border-color);
+        }
+
+        /* Transaction Log */
+        .log-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+        }
+
+        .log-controls {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .auto-refresh {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+
+        .auto-refresh input {
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+        }
+
+        .log-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .log-table th,
+        .log-table td {
+            padding: 10px 12px;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .log-table th {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            font-weight: 500;
+            letter-spacing: 0.05em;
+        }
+
+        .log-table td {
+            font-size: 0.8rem;
+        }
+
+        .log-table tbody tr {
+            transition: background 0.1s;
+        }
+
+        .log-table tbody tr:hover {
+            background: var(--bg-tertiary);
+        }
+
+        .outcome-badge {
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: 500;
+        }
+
+        .outcome-approved {
+            background: rgba(34, 197, 94, 0.15);
+            color: var(--accent-green);
+        }
+
+        .outcome-declined {
+            background: rgba(239, 68, 68, 0.15);
+            color: var(--accent-red);
+        }
+
+        .amount {
+            font-family: 'Monaco', 'Consolas', monospace;
+            font-weight: 500;
+        }
+
+        .mono {
+            font-family: 'Monaco', 'Consolas', monospace;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 48px 20px;
+            color: var(--text-muted);
+        }
+
+        .empty-state svg {
+            width: 40px;
+            height: 40px;
+            margin-bottom: 12px;
+            opacity: 0.4;
+        }
+
+        /* Request Log Styles */
+        .request-entry {
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            margin-bottom: 12px;
+            overflow: hidden;
+        }
+
+        .request-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 14px;
+            background: var(--bg-tertiary);
+            cursor: pointer;
+            transition: background 0.1s;
+        }
+
+        .request-header:hover {
+            background: var(--border-color);
+        }
+
+        .request-method {
+            font-family: 'Monaco', 'Consolas', monospace;
+            font-size: 0.7rem;
+            font-weight: 600;
+            padding: 3px 8px;
+            border-radius: 4px;
+            min-width: 50px;
+            text-align: center;
+        }
+
+        .method-get {
+            background: rgba(34, 197, 94, 0.15);
+            color: var(--accent-green);
+        }
+
+        .method-post {
+            background: rgba(59, 130, 246, 0.15);
+            color: var(--accent-blue);
+        }
+
+        .method-put, .method-patch {
+            background: rgba(234, 179, 8, 0.15);
+            color: var(--accent-yellow);
+        }
+
+        .method-delete {
+            background: rgba(239, 68, 68, 0.15);
+            color: var(--accent-red);
+        }
+
+        .request-path {
+            font-family: 'Monaco', 'Consolas', monospace;
+            font-size: 0.8rem;
+            color: var(--text-primary);
+            flex: 1;
+        }
+
+        .request-status {
+            font-family: 'Monaco', 'Consolas', monospace;
+            font-size: 0.7rem;
+            padding: 3px 8px;
+            border-radius: 4px;
+        }
+
+        .status-2xx {
+            background: rgba(34, 197, 94, 0.15);
+            color: var(--accent-green);
+        }
+
+        .status-4xx {
+            background: rgba(234, 179, 8, 0.15);
+            color: var(--accent-yellow);
+        }
+
+        .status-5xx {
+            background: rgba(239, 68, 68, 0.15);
+            color: var(--accent-red);
+        }
+
+        .request-time {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+        }
+
+        .request-client {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            font-family: 'Monaco', 'Consolas', monospace;
+        }
+
+        .request-details {
+            display: none;
+            padding: 14px;
+            background: var(--bg-primary);
+            border-top: 1px solid var(--border-color);
+        }
+
+        .request-details.expanded {
+            display: block;
+        }
+
+        .detail-section {
+            margin-bottom: 14px;
+        }
+
+        .detail-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .detail-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+            letter-spacing: 0.05em;
+        }
+
+        .detail-content {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 10px 12px;
+            font-family: 'Monaco', 'Consolas', monospace;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            white-space: pre-wrap;
+            word-break: break-all;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .expand-icon {
+            color: var(--text-muted);
+            transition: transform 0.2s;
+        }
+
+        .request-header.expanded .expand-icon {
+            transform: rotate(180deg);
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 12px 16px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.2s;
+            z-index: 1000;
+            font-size: 0.875rem;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .toast.success {
+            border-color: var(--accent-green);
+            background: rgba(34, 197, 94, 0.1);
+        }
+
+        .toast.error {
+            border-color: var(--accent-red);
+            background: rgba(239, 68, 68, 0.1);
+        }
+
+        .divider {
+            height: 1px;
+            background: var(--border-color);
+            margin: 20px 0;
+            opacity: 0.6;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            font-size: 0.8rem;
+        }
+
+        .info-row span:first-child {
+            color: var(--text-muted);
+        }
+
+        .info-row span:last-child {
+            font-family: 'Monaco', 'Consolas', monospace;
+            color: var(--text-secondary);
+            font-size: 0.75rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="header-title">
+                <h1>Worldline ECR Terminal Emulator</h1>
+                <span class="version-badge">Version 1 (Blocking Mode)</span>
+            </div>
+            <div class="status-badge">
+                <div class="status-dot"></div>
+                Server Running on :443
+            </div>
+        </header>
+
+        <div class="main-grid">
+            <!-- Settings Panel -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Settings</h2>
+                    <span id="mode-indicator" class="mode-status mode-success">Success</span>
+                </div>
+
+                <div class="form-group">
+                    <label>Integration Key</label>
+                    <input type="text" id="integration-key" placeholder="Enter integration key">
+                </div>
+
+                <div class="form-group">
+                    <label>Terminal ID</label>
+                    <input type="text" id="terminal-id" placeholder="Enter terminal ID">
+                </div>
+
+                <div class="toggle-container">
+                    <div class="toggle-label">
+                        <span>Payment Mode</span>
+                        <span id="mode-description">Payments will be approved</span>
+                    </div>
+                    <label class="toggle">
+                        <input type="checkbox" id="success-mode" checked>
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+
+                <div class="form-group">
+                    <label>Payment Processing Delay</label>
+                    <div class="range-container">
+                        <input type="range" id="payment-delay" min="1" max="10" value="5">
+                        <span class="range-value" id="payment-delay-value">5s</span>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Latest API Delay</label>
+                    <div class="range-container">
+                        <input type="range" id="latest-delay" min="0.1" max="2" step="0.1" value="0.5">
+                        <span class="range-value" id="latest-delay-value">0.5s</span>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Capture/Reconciliation Delay</label>
+                    <div class="range-container">
+                        <input type="range" id="capture-delay" min="1" max="10" value="5">
+                        <span class="range-value" id="capture-delay-value">5s</span>
+                    </div>
+                </div>
+
+                <div class="divider"></div>
+
+                <h3 style="font-size: 0.9rem; margin-bottom: 12px; color: var(--text-secondary);">Reconciliation Settings</h3>
+                
+                <div class="mode-toggle">
+                    <div class="toggle-label">
+                        <span>Allow Reconciliation</span>
+                        <span id="reconciliation-description">Reconciliation requests allowed</span>
+                    </div>
+                    <label class="toggle">
+                        <input type="checkbox" id="allow-reconciliation" checked>
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+
+                <div class="form-group">
+                    <label>Start Timestamp (YYMMDDHHMMSS)</label>
+                    <div style="display: flex; gap: 8px;">
+                        <input type="text" id="reconciliation-start" placeholder="e.g. 251216053826 (leave empty for auto)" style="flex: 1;">
+                        <button class="btn btn-secondary" style="width: auto; padding: 8px 12px; font-size: 0.75rem;" onclick="setTimestampNow('reconciliation-start')">Now</button>
+                        <button class="btn btn-secondary" style="width: auto; padding: 8px 12px; font-size: 0.75rem;" onclick="clearTimestamp('reconciliation-start')">Clear</button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>End Timestamp (YYMMDDHHMMSS)</label>
+                    <div style="display: flex; gap: 8px;">
+                        <input type="text" id="reconciliation-end" placeholder="e.g. 251216204735 (leave empty for auto)" style="flex: 1;">
+                        <button class="btn btn-secondary" style="width: auto; padding: 8px 12px; font-size: 0.75rem;" onclick="setTimestampNow('reconciliation-end')">Now</button>
+                        <button class="btn btn-secondary" style="width: auto; padding: 8px 12px; font-size: 0.75rem;" onclick="clearTimestamp('reconciliation-end')">Clear</button>
+                    </div>
+                </div>
+
+                <button class="btn btn-primary" id="save-btn">Save Settings</button>
+
+                <div class="divider"></div>
+
+                <h3 style="font-size: 0.9rem; margin-bottom: 12px; color: var(--text-secondary);">API Information</h3>
+                <div class="info-row">
+                    <span>Base URL</span>
+                    <span>https://localhost/api/v1</span>
+                </div>
+                <div class="info-row">
+                    <span>Payments</span>
+                    <span>POST /Payments</span>
+                </div>
+                <div class="info-row">
+                    <span>Latest</span>
+                    <span>GET /Payments/latest</span>
+                </div>
+                <div class="info-row">
+                    <span>Captures</span>
+                    <span>POST /Captures</span>
+                </div>
+                <div class="info-row">
+                    <span>Device Info</span>
+                    <span>GET /DeviceInformation</span>
+                </div>
+            </div>
+
+            <!-- Transaction Log -->
+            <div class="card">
+                <div class="log-header">
+                    <h2 class="card-title">Transaction Log</h2>
+                    <div class="log-controls">
+                        <label class="auto-refresh">
+                            <input type="checkbox" id="auto-refresh" checked>
+                            Auto-refresh
+                        </label>
+                        <button class="btn btn-secondary" style="width: auto; padding: 8px 14px;" id="refresh-btn">
+                            Refresh
+                        </button>
+                    </div>
+                </div>
+
+                <div id="log-container">
+                    <table class="log-table">
+                        <thead>
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>Transaction ID</th>
+                                <th>Order ID</th>
+                                <th>Amount</th>
+                                <th>Outcome</th>
+                            </tr>
+                        </thead>
+                        <tbody id="log-body">
+                        </tbody>
+                    </table>
+                    <div id="empty-state" class="empty-state" style="display: none;">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                        </svg>
+                        <p>No transactions yet</p>
+                        <p style="font-size: 0.8rem; margin-top: 8px;">Transactions will appear here when processed</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Request Log (Full Width) -->
+        <div class="container" style="margin-top: 24px;">
+            <div class="card">
+                <div class="log-header">
+                    <h2 class="card-title">Request Log</h2>
+                    <div class="log-controls">
+                        <label class="auto-refresh">
+                            <input type="checkbox" id="request-auto-refresh" checked>
+                            Auto-refresh
+                        </label>
+                        <button class="btn btn-secondary" style="width: auto; padding: 8px 14px;" id="clear-requests-btn">
+                            Clear
+                        </button>
+                        <button class="btn btn-secondary" style="width: auto; padding: 8px 14px;" id="refresh-requests-btn">
+                            Refresh
+                        </button>
+                    </div>
+                </div>
+
+                <div id="request-log-container">
+                    <div id="request-empty-state" class="empty-state" style="display: none;">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        <p>No requests logged yet</p>
+                        <p style="font-size: 0.8rem; margin-top: 8px;">API requests to /api/v1/* will appear here</p>
+                    </div>
+                    <div id="request-log-list"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast">
+        <span id="toast-message"></span>
+    </div>
+
+    <script>
+        // DOM Elements
+        const integrationKeyInput = document.getElementById('integration-key');
+        const terminalIdInput = document.getElementById('terminal-id');
+        const successModeToggle = document.getElementById('success-mode');
+        const paymentDelaySlider = document.getElementById('payment-delay');
+        const latestDelaySlider = document.getElementById('latest-delay');
+        const captureDelaySlider = document.getElementById('capture-delay');
+        const paymentDelayValue = document.getElementById('payment-delay-value');
+        const latestDelayValue = document.getElementById('latest-delay-value');
+        const captureDelayValue = document.getElementById('capture-delay-value');
+        const reconciliationStartInput = document.getElementById('reconciliation-start');
+        const reconciliationEndInput = document.getElementById('reconciliation-end');
+        const allowReconciliationToggle = document.getElementById('allow-reconciliation');
+        const reconciliationDescription = document.getElementById('reconciliation-description');
+        const modeIndicator = document.getElementById('mode-indicator');
+        const modeDescription = document.getElementById('mode-description');
+        const saveBtn = document.getElementById('save-btn');
+        const refreshBtn = document.getElementById('refresh-btn');
+        const autoRefreshCheckbox = document.getElementById('auto-refresh');
+        const logBody = document.getElementById('log-body');
+        const emptyState = document.getElementById('empty-state');
+        const toast = document.getElementById('toast');
+        const toastMessage = document.getElementById('toast-message');
+        
+        // Request log elements
+        const requestLogList = document.getElementById('request-log-list');
+        const requestEmptyState = document.getElementById('request-empty-state');
+        const requestAutoRefreshCheckbox = document.getElementById('request-auto-refresh');
+        const refreshRequestsBtn = document.getElementById('refresh-requests-btn');
+        const clearRequestsBtn = document.getElementById('clear-requests-btn');
+
+        let refreshInterval = null;
+        let requestRefreshInterval = null;
+        let expandedRequests = new Set(); // Track expanded request IDs
+
+        // Load settings on page load
+        async function loadSettings() {
+            try {
+                const response = await fetch('/api/settings');
+                const config = await response.json();
+                
+                integrationKeyInput.value = config.integration_key || '';
+                terminalIdInput.value = config.terminal_id || '';
+                successModeToggle.checked = config.success_mode !== false;
+                paymentDelaySlider.value = config.payment_delay_seconds || 5;
+                latestDelaySlider.value = config.latest_delay_seconds || 0.5;
+                captureDelaySlider.value = config.capture_delay_seconds || 5;
+                allowReconciliationToggle.checked = config.allow_reconciliation !== false;
+                reconciliationStartInput.value = config.reconciliation_start_timestamp || '';
+                reconciliationEndInput.value = config.reconciliation_end_timestamp || '';
+
+                updateSliderValues();
+                updateModeIndicator();
+                updateReconciliationIndicator();
+            } catch (error) {
+                showToast('Failed to load settings', 'error');
+            }
+        }
+
+        // Save settings
+        async function saveSettings() {
+            saveBtn.disabled = true;
+            saveBtn.textContent = 'Saving...';
+            
+            try {
+                const response = await fetch('/api/settings', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        integration_key: integrationKeyInput.value,
+                        terminal_id: terminalIdInput.value,
+                        success_mode: successModeToggle.checked,
+                        payment_delay_seconds: parseInt(paymentDelaySlider.value),
+                        latest_delay_seconds: parseFloat(latestDelaySlider.value),
+                        capture_delay_seconds: parseInt(captureDelaySlider.value),
+                        allow_reconciliation: allowReconciliationToggle.checked,
+                        reconciliation_start_timestamp: reconciliationStartInput.value,
+                        reconciliation_end_timestamp: reconciliationEndInput.value
+                    })
+                });
+                
+                if (response.ok) {
+                    showToast('Settings saved successfully', 'success');
+                } else {
+                    showToast('Failed to save settings', 'error');
+                }
+            } catch (error) {
+                showToast('Failed to save settings', 'error');
+            } finally {
+                saveBtn.disabled = false;
+                saveBtn.textContent = 'Save Settings';
+            }
+        }
+
+        // Load transactions
+        async function loadTransactions() {
+            try {
+                const response = await fetch('/api/transactions');
+                const transactions = await response.json();
+                
+                if (transactions.length === 0) {
+                    logBody.innerHTML = '';
+                    emptyState.style.display = 'block';
+                    return;
+                }
+                
+                emptyState.style.display = 'none';
+                logBody.innerHTML = transactions.map(tx => `
+                    <tr>
+                        <td class="mono">${formatTimestamp(tx.timestamp)}</td>
+                        <td class="mono">${tx.transaction_id}</td>
+                        <td class="mono">${tx.order_id || '-'}</td>
+                        <td class="amount">${tx.currency} ${tx.amount.toFixed(2)}</td>
+                        <td>
+                            <span class="outcome-badge ${tx.outcome === 'Approved' ? 'outcome-approved' : 'outcome-declined'}">
+                                ${tx.outcome}
+                            </span>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (error) {
+                console.error('Failed to load transactions:', error);
+            }
+        }
+
+        // Format timestamp
+        function formatTimestamp(isoString) {
+            const date = new Date(isoString);
+            return date.toLocaleString('en-GB', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+        }
+
+        // Update slider display values
+        function updateSliderValues() {
+            paymentDelayValue.textContent = paymentDelaySlider.value + 's';
+            latestDelayValue.textContent = latestDelaySlider.value + 's';
+            captureDelayValue.textContent = captureDelaySlider.value + 's';
+        }
+
+        // Set timestamp to current time (YYMMDDHHMMSS format)
+        function setTimestampNow(inputId) {
+            const now = new Date();
+            const yy = String(now.getFullYear()).slice(-2);
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            const hh = String(now.getHours()).padStart(2, '0');
+            const min = String(now.getMinutes()).padStart(2, '0');
+            const ss = String(now.getSeconds()).padStart(2, '0');
+            document.getElementById(inputId).value = yy + mm + dd + hh + min + ss;
+        }
+
+        // Clear timestamp field
+        function clearTimestamp(inputId) {
+            document.getElementById(inputId).value = '';
+        }
+
+        // Update mode indicator
+        function updateModeIndicator() {
+            if (successModeToggle.checked) {
+                modeIndicator.textContent = 'Success';
+                modeIndicator.className = 'mode-status mode-success';
+                modeDescription.textContent = 'Payments will be approved';
+            } else {
+                modeIndicator.textContent = 'Fail';
+                modeIndicator.className = 'mode-status mode-fail';
+                modeDescription.textContent = 'Payments will be declined';
+            }
+        }
+
+        // Update reconciliation indicator
+        function updateReconciliationIndicator() {
+            if (allowReconciliationToggle.checked) {
+                reconciliationDescription.textContent = 'Reconciliation requests allowed';
+                reconciliationDescription.style.color = 'var(--success)';
+            } else {
+                reconciliationDescription.textContent = 'Returns 503 (not allowed)';
+                reconciliationDescription.style.color = 'var(--danger)';
+            }
+        }
+
+        // Show toast notification
+        function showToast(message, type = 'success') {
+            toastMessage.textContent = message;
+            toast.className = `toast show ${type}`;
+            
+            setTimeout(() => {
+                toast.className = 'toast';
+            }, 3000);
+        }
+
+        // Setup auto-refresh
+        function setupAutoRefresh() {
+            if (refreshInterval) {
+                clearInterval(refreshInterval);
+            }
+
+            if (autoRefreshCheckbox.checked) {
+                refreshInterval = setInterval(loadTransactions, 1000);
+            }
+        }
+
+        // Load request logs
+        async function loadRequestLogs() {
+            try {
+                const response = await fetch('/api/request-logs');
+                const logs = await response.json();
+
+                if (logs.length === 0) {
+                    requestLogList.innerHTML = '';
+                    requestEmptyState.style.display = 'block';
+                    return;
+                }
+
+                requestEmptyState.style.display = 'none';
+                requestLogList.innerHTML = logs.map(log => {
+                    const isExpanded = expandedRequests.has(log.id);
+                    return `
+                    <div class="request-entry" data-request-id="${log.id}">
+                        <div class="request-header${isExpanded ? ' expanded' : ''}" onclick="toggleRequestDetails(this, ${log.id})">
+                            <span class="request-method method-${log.method.toLowerCase()}">${log.method}</span>
+                            <span class="request-path">${log.path}</span>
+                            <span class="request-status ${getStatusClass(log.response_status)}">${log.response_status}</span>
+                            <span class="request-client">${log.client}</span>
+                            <span class="request-time">${formatTimestamp(log.timestamp)}</span>
+                            <svg class="expand-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="6,9 12,15 18,9"></polyline>
+                            </svg>
+                        </div>
+                        <div class="request-details${isExpanded ? ' expanded' : ''}">
+                            <div class="detail-section">
+                                <div class="detail-label">Headers</div>
+                                <div class="detail-content">${formatJson(log.headers)}</div>
+                            </div>
+                            ${log.query_params ? `
+                            <div class="detail-section">
+                                <div class="detail-label">Query Parameters</div>
+                                <div class="detail-content">${formatJson(log.query_params)}</div>
+                            </div>
+                            ` : ''}
+                            ${log.body ? `
+                            <div class="detail-section">
+                                <div class="detail-label">Request Body</div>
+                                <div class="detail-content">${formatJson(log.body)}</div>
+                            </div>
+                            ` : ''}
+                            <div class="detail-section">
+                                <div class="detail-label">Full URL</div>
+                                <div class="detail-content">${log.url}</div>
+                            </div>
+                        </div>
+                    </div>
+                `}).join('');
+            } catch (error) {
+                console.error('Failed to load request logs:', error);
+            }
+        }
+
+        // Clear request logs
+        async function clearRequestLogs() {
+            try {
+                await fetch('/api/request-logs', { method: 'DELETE' });
+                expandedRequests.clear(); // Reset expanded state
+                loadRequestLogs();
+                showToast('Request logs cleared', 'success');
+            } catch (error) {
+                showToast('Failed to clear request logs', 'error');
+            }
+        }
+
+        // Toggle request details expansion
+        function toggleRequestDetails(header, requestId) {
+            header.classList.toggle('expanded');
+            header.nextElementSibling.classList.toggle('expanded');
+            
+            // Track expanded state
+            if (expandedRequests.has(requestId)) {
+                expandedRequests.delete(requestId);
+            } else {
+                expandedRequests.add(requestId);
+            }
+        }
+
+        // Get status class based on HTTP status code
+        function getStatusClass(status) {
+            if (status >= 200 && status < 300) return 'status-2xx';
+            if (status >= 400 && status < 500) return 'status-4xx';
+            if (status >= 500) return 'status-5xx';
+            return '';
+        }
+
+        // Format JSON for display
+        function formatJson(obj) {
+            if (typeof obj === 'string') return obj;
+            try {
+                return JSON.stringify(obj, null, 2);
+            } catch {
+                return String(obj);
+            }
+        }
+
+        // Setup request log auto-refresh
+        function setupRequestAutoRefresh() {
+            if (requestRefreshInterval) {
+                clearInterval(requestRefreshInterval);
+            }
+
+            if (requestAutoRefreshCheckbox.checked) {
+                requestRefreshInterval = setInterval(loadRequestLogs, 1000);
+            }
+        }
+
+        // Event listeners
+        saveBtn.addEventListener('click', saveSettings);
+        refreshBtn.addEventListener('click', loadTransactions);
+        refreshRequestsBtn.addEventListener('click', loadRequestLogs);
+        clearRequestsBtn.addEventListener('click', clearRequestLogs);
+        
+        paymentDelaySlider.addEventListener('input', updateSliderValues);
+        latestDelaySlider.addEventListener('input', updateSliderValues);
+        captureDelaySlider.addEventListener('input', updateSliderValues);
+        
+        successModeToggle.addEventListener('change', updateModeIndicator);
+        allowReconciliationToggle.addEventListener('change', updateReconciliationIndicator);
+
+        autoRefreshCheckbox.addEventListener('change', setupAutoRefresh);
+        requestAutoRefreshCheckbox.addEventListener('change', setupRequestAutoRefresh);
+
+        // Initialize
+        loadSettings();
+        loadTransactions();
+        loadRequestLogs();
+        setupAutoRefresh();
+        setupRequestAutoRefresh();
+    </script>
+</body>
+</html>
